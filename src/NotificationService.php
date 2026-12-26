@@ -20,6 +20,43 @@ class NotificationService
         }
     }
 
+    /**
+     * Validate that a webhook URL uses HTTP(S) and does not resolve to private/reserved IPs unless allowed.
+     *
+     * @param string $url Target webhook URL.
+     *
+     * @return bool
+     */
+    protected static function isSafeWebhookUrl(string $url): bool
+    {
+        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
+
+        $parsed = parse_url($url);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return false;
+        }
+
+        if ((bool) config('admin.extensions.notifications.allow_private_webhooks', false)) {
+            return true;
+        }
+
+        if ($host === 'localhost' || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+            return false;
+        }
+
+        $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname($host);
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return false;
+        }
+
+        return true;
+    }
+
     public static function sendToChannel(array $channel, string $event, string $title, string $message): bool
     {
         $driver = $channel['driver'] ?? 'webhook';
@@ -34,8 +71,8 @@ class NotificationService
                 }
                 $resp = Http::timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
                     'chat_id'    => $chatId,
-                    'text'       => "*{$title}*\n{$message}",
-                    'parse_mode' => 'Markdown',
+                    'text'       => '<b>' . e($title) . "</b>\n" . e($message),
+                    'parse_mode' => 'HTML',
                 ]);
                 if (!$resp->successful()) {
                     throw new \RuntimeException('Telegram HTTP ' . $resp->status());
@@ -44,6 +81,9 @@ class NotificationService
                 $url = trim((string) ($cfg['url'] ?? ''));
                 if ($url === '') {
                     throw new \RuntimeException('Missing webhook URL');
+                }
+                if (!static::isSafeWebhookUrl($url)) {
+                    throw new \RuntimeException('Webhook URL is not allowed.');
                 }
                 $resp = Http::timeout(10)->post($url, [
                     'event'   => $event,

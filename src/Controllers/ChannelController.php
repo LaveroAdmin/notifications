@@ -40,6 +40,14 @@ class ChannelController extends AdminController
         $show->field('name');
         $show->field('driver');
         $show->field('is_active');
+        $show->field('config')->as(function ($config) {
+            $data = is_array($config) ? $config : [];
+            if (!empty($data['bot_token'])) {
+                $data['bot_token'] = '••••••••';
+            }
+
+            return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        });
         $show->field('created_at');
 
         return $show;
@@ -55,7 +63,7 @@ class ChannelController extends AdminController
             'email'    => 'Email',
         ])->default('telegram');
         $form->embeds('config', trans('lavero-admin-notifications::notifications.config'), function ($form) {
-            $form->text('bot_token', 'Telegram Bot Token');
+            $form->password('bot_token', 'Telegram Bot Token');
             $form->text('chat_id', 'Telegram Chat ID');
             $form->text('url', 'Webhook URL');
             $form->email('email', 'Email');
