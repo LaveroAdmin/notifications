@@ -22,6 +22,16 @@ php artisan admin:import notifications
 - Delivery history log (`notification_logs` table)
 - Full English and Russian localization
 
+## Publishing
+
+Publish extension resources safely for customization:
+
+```bash
+php artisan admin:publish notifications
+php artisan vendor:publish --tag=lavero-admin-notifications-lang
+php artisan vendor:publish --tag=lavero-admin-notifications-migrations
+```
+
 ## License
 
 The MIT License (MIT). See [LICENSE](LICENSE).
